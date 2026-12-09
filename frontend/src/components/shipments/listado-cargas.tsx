@@ -2,12 +2,18 @@
 
 import { ArrowRight, EyeOff } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { BadgeEstado, BadgePendientes } from "./badges-carga";
+import { EncabezadoEditable } from "./encabezado-editable";
 import { TransicionCarga } from "./transicion-carga";
 import {
   columnasParaListado,
   columnasNumericas,
   contenidoColumna,
+  esFijaEnVista,
+  etiquetaColumna,
+  reordenar,
+  useGuardarColumnas,
   usePreferenciaColumnas,
 } from "@/features/shipments/columnas";
 import type { CargaResumen } from "@/lib/api/tipos";
@@ -40,6 +46,7 @@ export function ListadoCargas({
   alternarTodas,
   esSeleccionable = () => true,
   tipoOrigen,
+  editandoColumnas = false,
 }: {
   cargas: CargaResumen[];
   esCliente: boolean;
@@ -53,13 +60,18 @@ export function ListadoCargas({
   /** Filas que no se pueden marcar (en el inventario, lo que no está almacenado). */
   esSeleccionable?: (carga: CargaResumen) => boolean;
   tipoOrigen?: "MIAMI" | "TRANSIT";
+  /** Modo edición: los encabezados se arrastran, se mueven y se ocultan. */
+  editandoColumnas?: boolean;
 }) {
   const { data: preferencia } = usePreferenciaColumnas();
+  const guardarColumnas = useGuardarColumnas();
+  const [arrastrada, setArrastrada] = useState<string | null>(null);
+  const [sobre, setSobre] = useState<string | null>(null);
 
   // Mientras carga la preferencia se usan las columnas mínimas, para que la
   // tabla no salte de ancho al llegar la respuesta.
   const visibles = preferencia?.visibles ?? ["identificador", "estado", "pendientes"];
-  const etiquetas = new Map(preferencia?.disponibles.map((c) => [c.clave, c.etiqueta]) ?? []);
+  const definiciones = new Map(preferencia?.disponibles.map((c) => [c.clave, c]) ?? []);
 
   // Un cliente ve una sola empresa: la columna sería la misma en cada fila.
   const columnas = columnasParaListado(
@@ -67,6 +79,14 @@ export function ListadoCargas({
     esCliente,
     tipoOrigen,
   );
+  const etiqueta = (clave: string) =>
+    etiquetaColumna(clave, definiciones.get(clave)?.etiqueta ?? clave, tipoOrigen);
+  const mover = (clave: string, destino: number) =>
+    guardarColumnas.mutate(reordenar(visibles, columnas, clave, destino));
+  const terminarArrastre = () => {
+    setArrastrada(null);
+    setSobre(null);
+  };
   const seleccionHabilitada = Boolean(seleccionadas && alternarSeleccion && alternarTodas);
   const marcables = cargas.filter(esSeleccionable);
   const todasSeleccionadas =
@@ -84,19 +104,50 @@ export function ListadoCargas({
                     <input type="checkbox" className="size-4 accent-[var(--mar)]" checked={todasSeleccionadas} onChange={alternarTodas} aria-label="Seleccionar todas las cargas visibles" />
                   </th>
                 ) : null}
-                {columnas.map((clave) => (
-                  <th
-                    key={clave}
-                    className={clases(
-                      "whitespace-nowrap px-4 py-3",
-                      columnasNumericas.has(clave) && "text-right",
-                    )}
-                  >
-                    {tipoOrigen === "TRANSIT" && clave === "foots_cft"
-                      ? "Metro cúbico (m³)"
-                      : etiquetas.get(clave) ?? clave}
-                  </th>
-                ))}
+                {columnas.map((clave, posicion) =>
+                  editandoColumnas ? (
+                    <EncabezadoEditable
+                      key={clave}
+                      clave={clave}
+                      etiqueta={etiqueta(clave)}
+                      posicion={posicion}
+                      total={columnas.length}
+                      fija={esFijaEnVista(
+                        definiciones.get(clave) ?? { clave, fija: false },
+                        esCliente,
+                        tipoOrigen,
+                      )}
+                      numerica={columnasNumericas.has(clave)}
+                      arrastrada={arrastrada === clave}
+                      indicador={
+                        arrastrada && sobre === clave && arrastrada !== clave
+                          ? columnas.indexOf(arrastrada) < posicion
+                            ? "derecha"
+                            : "izquierda"
+                          : null
+                      }
+                      empezar={() => setArrastrada(clave)}
+                      pasar={() => setSobre(clave)}
+                      soltar={() => {
+                        if (arrastrada && arrastrada !== clave) mover(arrastrada, posicion);
+                        terminarArrastre();
+                      }}
+                      terminar={terminarArrastre}
+                      mover={(destino) => mover(clave, destino)}
+                      ocultar={() => guardarColumnas.mutate(visibles.filter((c) => c !== clave))}
+                    />
+                  ) : (
+                    <th
+                      key={clave}
+                      className={clases(
+                        "whitespace-nowrap px-4 py-3",
+                        columnasNumericas.has(clave) && "text-right",
+                      )}
+                    >
+                      {etiqueta(clave)}
+                    </th>
+                  ),
+                )}
                 <th className="w-12 px-3 py-3">
                   <span className="sr-only">Ver</span>
                 </th>

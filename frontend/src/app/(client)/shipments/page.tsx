@@ -13,7 +13,7 @@ import {
   type FiltrosCarga,
 } from "@/components/shipments/filtros-cargas";
 import { ListadoCargas } from "@/components/shipments/listado-cargas";
-import { SelectorColumnas } from "@/components/shipments/selector-columnas";
+import { BarraEdicionColumnas, BotonEditarColumnas } from "@/components/shipments/selector-columnas";
 import { AvisoError } from "@/components/ui/aviso-error";
 import { Boton } from "@/components/ui/boton";
 import { CargandoPagina, EstadoVacio } from "@/components/ui/estados-pagina";
@@ -77,6 +77,7 @@ function ContenidoCargas({
     [cadenaParametros],
   );
   const [verOcultas, setVerOcultas] = useState(false);
+  const [editandoColumnas, setEditandoColumnas] = useState(false);
   const [seleccionadas, setSeleccionadas] = useState<Map<string, CargaResumen>>(new Map());
   const { usuario } = useSesion();
   const esCliente = Boolean(usuario?.empresa);
@@ -233,9 +234,20 @@ function ContenidoCargas({
               Ver ocultas
             </label>
           )}
-          <SelectorColumnas tipoOrigen={tipoOrigen} esCliente={esCliente} />
+          <BotonEditarColumnas
+            editando={editandoColumnas}
+            alternar={() => setEditandoColumnas((v) => !v)}
+          />
         </div>
       </div>
+
+      {editandoColumnas ? (
+        <BarraEdicionColumnas
+          tipoOrigen={tipoOrigen}
+          esCliente={esCliente}
+          terminar={() => setEditandoColumnas(false)}
+        />
+      ) : null}
 
       {consulta.isLoading ? <CargandoPagina texto="Cargando cargas" /> : null}
       {consulta.error ? <AvisoError error={consulta.error} /> : null}
@@ -257,6 +269,7 @@ function ContenidoCargas({
           alternarSeleccion={conSeleccion ? alternarSeleccion : undefined}
           alternarTodas={conSeleccion ? alternarTodasVisibles : undefined}
           esSeleccionable={seleccionable}
+          editandoColumnas={editandoColumnas}
         />
       ) : null}
 
