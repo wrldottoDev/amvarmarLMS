@@ -8,13 +8,15 @@ import { CargandoPagina } from "@/components/ui/estados-pagina";
 import type { EstadoCarga } from "@/lib/api/tipos";
 
 /**
- * Miami en tres pestañas, en el orden en que la carga avanza.
- * Lo que viene en camino no se muestra: aparece al llegar a la bodega, como
- * en el sistema viejo (pedido de AMVARMAR, 2026-10-08). El sistema viejo
+ * Miami en pestañas, en el orden en que la carga avanza.
+ * Lo que viene en camino no sale en las tres primeras: aparece al llegar a la
+ * bodega, como en el sistema viejo (pedido de AMVARMAR, 2026-10-08). «Todas las
+ * cargas» sí lo muestra: una carga dada de alta en prealerta por descuido
+ * quedaba invisible y su WR ya no se podía volver a usar. El sistema viejo
  * separaba "todo lo activo" de "lo que puedo despachar"; mezclarlo en una sola
  * lista era lo que los clientes no entendían.
  */
-const PESTANAS: { clave: string; titulo: string; ayuda: string; estados: EstadoCarga[] }[] = [
+const PESTANAS: { clave: string; titulo: string; ayuda: string; estados?: EstadoCarga[] }[] = [
   {
     clave: "inventario",
     titulo: "Inventario en Miami",
@@ -33,6 +35,12 @@ const PESTANAS: { clave: string; titulo: string; ayuda: string; estados: EstadoC
     titulo: "Despachos completados",
     ayuda: "Cargas de Miami ya despachadas o entregadas.",
     estados: ["DISPATCHED", "AT_DESTINATION", "DELIVERED"],
+  },
+  {
+    // Sin estados: todo lo de Miami, también lo que viene en camino y lo archivado.
+    clave: "todas",
+    titulo: "Todas las cargas",
+    ayuda: "Todas las cargas de Miami, en cualquier estado, también las que vienen en camino.",
   },
 ];
 
@@ -55,7 +63,7 @@ function ContenidoMiami() {
       tipoOrigen="MIAMI"
       estadosVista={actual.estados}
       seleccionParaDespacho={actual.clave === "inventario"}
-      incluirArchivadas={actual.clave === "completados"}
+      incluirArchivadas={actual.clave === "completados" || actual.clave === "todas"}
       encabezado={
         <PestanasVista
           ruta="/miami"
