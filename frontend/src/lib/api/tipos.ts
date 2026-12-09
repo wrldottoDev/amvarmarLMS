@@ -5,6 +5,7 @@ export type Empresa = components["schemas"]["EmpresaResponse"];
 export type TokenResponse = components["schemas"]["TokenResponse"];
 export type SesionActiva = components["schemas"]["SessionResponse"];
 export type CargaResumen = components["schemas"]["ShipmentResumenResponse"];
+export type PreferenciaColumnas = components["schemas"]["PreferenciaColumnasResponse"];
 export type CargaDetalle = components["schemas"]["ShipmentDetalleResponse"];
 export type PaginaCargas = components["schemas"]["PaginaShipments"];
 export type PaginaTimeline = components["schemas"]["PaginaTimeline"];

@@ -2,13 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, exigirDatos } from "@/lib/api/client";
-import type { CargaResumen } from "@/lib/api/tipos";
+import type { CargaResumen, PreferenciaColumnas } from "@/lib/api/tipos";
 import { formatearFecha } from "@/lib/utilidades";
 import { identificadorCarga } from "./identificador";
 
 const clave = ["preferencias", "columnas"] as const;
 
-const ocultasCliente = new Set(["tracking", "carrier", "po", "container"]);
+// Empresa también: un cliente ve una sola, la columna sería la misma en cada fila.
+const ocultasCliente = new Set(["empresa", "tracking", "carrier", "po", "container"]);
 
 export function columnaPermitida(
   columna: string,
@@ -43,6 +44,61 @@ export function columnasParaListado(
   return resultado;
 }
 
+/** Columnas que no se pueden ocultar: las fijas y las que la vista exige. */
+export function esFijaEnVista(
+  columna: { clave: string; fija: boolean },
+  esCliente: boolean,
+  tipoOrigen?: "MIAMI" | "TRANSIT",
+) {
+  return (
+    columna.fija ||
+    (tipoOrigen === "TRANSIT" &&
+      (columna.clave === "eta" ||
+        columna.clave === "shipper" ||
+        (esCliente && columna.clave === "bl")))
+  );
+}
+
+/**
+ * Nuevo orden guardado al soltar `columna` en la posición `destino` de lo que
+ * se ve.
+ *
+ * La preferencia es una sola para todos los listados, y cada vista muestra un
+ * subconjunto: lo que esta vista no muestra (Fecha en tránsito, Empresa para
+ * un cliente) queda pegado detrás de la columna que tenía antes, así reordenar
+ * en tránsito no desordena Miami. Las columnas que la vista agrega por su
+ * cuenta solo se guardan si son la que se movió: guardarlas todas las haría
+ * aparecer en las demás vistas.
+ */
+export function reordenar(
+  guardadas: readonly string[],
+  mostradas: readonly string[],
+  columna: string,
+  destino: number,
+): string[] {
+  const nuevas = mostradas.filter((c) => c !== columna);
+  nuevas.splice(destino, 0, columna);
+
+  const ancladas = new Map<string | null, string[]>();
+  let ancla: string | null = null;
+  for (const c of guardadas) {
+    if (mostradas.includes(c)) ancla = c;
+    else ancladas.set(ancla, [...(ancladas.get(ancla) ?? []), c]);
+  }
+
+  return [
+    ...(ancladas.get(null) ?? []),
+    ...nuevas
+      .filter((c) => c === columna || guardadas.includes(c))
+      .flatMap((c) => [c, ...(ancladas.get(c) ?? [])]),
+  ];
+}
+
+/** En tránsito la columna de volumen se mide en metros cúbicos, no en CFTS. */
+export function etiquetaColumna(clave: string, etiqueta: string, tipoOrigen?: "MIAMI" | "TRANSIT") {
+  return tipoOrigen === "TRANSIT" && clave === "foots_cft" ? "Metro cúbico (m³)" : etiqueta;
+}
+
 export function usePreferenciaColumnas() {
   return useQuery({
     queryKey: clave,
@@ -62,6 +118,13 @@ export function useGuardarColumnas() {
       exigirDatos(
         await api.PUT("/api/v1/shipments/preferencias/columnas", { body: { visibles } }),
       ),
+    // Al arrastrar, la columna tiene que quedar donde se soltó en el acto, no
+    // cuando responda el servidor. Si falla, se vuelve a pedir la guardada.
+    onMutate: (visibles) =>
+      cliente.setQueryData(clave, (anterior: PreferenciaColumnas | undefined) =>
+        anterior ? { ...anterior, visibles } : anterior,
+      ),
+    onError: () => cliente.invalidateQueries({ queryKey: clave }),
     onSuccess: (datos) => cliente.setQueryData(clave, datos),
   });
 }
