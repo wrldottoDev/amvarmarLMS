@@ -3,6 +3,7 @@
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { Check, RefreshCw, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { BotonReporte } from "@/components/reportes/boton-reporte";
 import { AvisoError } from "@/components/ui/aviso-error";
 import { Boton } from "@/components/ui/boton";
 import { Modal } from "@/components/ui/modal";
@@ -147,6 +148,9 @@ export function AccionesMasivas({
             <Trash2 className="size-4" aria-hidden="true" /> Eliminar
           </Boton>
         ) : null}
+        <BotonReporte
+          pedido={{ alcance: "seleccion", shipment_ids: cargas.map((carga) => carga.id) }}
+        />
         <button type="button" className="ml-auto flex items-center gap-1 text-sm text-[var(--texto-secundario)] hover:underline" onClick={limpiar}>
           <X className="size-4" aria-hidden="true" /> Limpiar selección
         </button>

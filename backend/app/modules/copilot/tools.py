@@ -265,6 +265,84 @@ class CrearPrealertaBorradorArgs(BaseModel):
     bulto_cantidad: int | None = Field(default=None, ge=1)
 
 
+class PrepararReporteArgs(BaseModel):
+    """Un reporte de cargas en Excel o PDF (`app/modules/reportes`).
+
+    Los valores de `alcance` son los mismos de `reportes.especificacion.Alcance`
+    (lo verifica un test): un registro cerrado, no estados sueltos.
+    """
+
+    alcance: Literal[
+        "inventario_miami",
+        "en_despacho",
+        "despachos_completados",
+        "miami_todas",
+        "transito_en_camino",
+        "transito_completado",
+        "no_completadas",
+        "todas",
+        "seleccion",
+    ] = Field(
+        description=(
+            "Qué cargas: inventario_miami (recibidas/almacenadas en Miami), en_despacho "
+            "(Miami con despacho pedido o en preparación), despachos_completados (Miami ya "
+            "despachadas o entregadas), miami_todas (todo Miami, cualquier estado), "
+            "transito_en_camino, transito_completado, "
+            "no_completadas (todo lo que no terminó, Miami y tránsito), todas, o seleccion "
+            "(cargas puntuales, nombradas en `referencias`)."
+        )
+    )
+    formato: Literal["xlsx", "pdf"] = Field(
+        description="xlsx (Excel) si no lo dijo; pdf si pidió PDF o es para imprimir o mandar."
+    )
+    empresas: list[str] = Field(
+        default_factory=list,
+        max_length=20,
+        description=(
+            "Nombres de empresas cliente como los dijo la persona. Vacío = todas las que "
+            "puede ver. Un cliente siempre ve solo la suya: no lo llenes para un cliente."
+        ),
+    )
+    referencias: list[str] = Field(
+        default_factory=list,
+        max_length=200,
+        description="Solo con alcance seleccion: WR, BL, factura o número SHP de cada carga.",
+    )
+    columnas: list[str] = Field(
+        default_factory=list,
+        max_length=19,
+        description=(
+            "Claves de columnas en el orden pedido. Vacío = todas. Claves: identificador "
+            "(WR/BL, siempre va), empresa, invoice (factura), bl, amvar, tipo_carga (FCL/LCL), "
+            "estado (siempre va), shipper (proveedor), carrier, foots_cft (CFTS), tracking, po, "
+            "container, peso (kg y lb), peso_volumetrico, bultos, pendientes (documentos que "
+            "faltan), fecha (creación), eta."
+        ),
+    )
+    agrupar_por_empresa: bool = Field(
+        default=False,
+        description=(
+            "Una hoja de Excel (o sección del PDF) por empresa. Para 'inventario por "
+            "empresa' o 'separado por cliente'."
+        ),
+    )
+    fecha_por: Literal["creacion", "despacho"] = Field(
+        description=(
+            "A qué fecha se aplica el rango: creacion (cuándo se registró la carga) o "
+            "despacho (cuándo salió de Miami). 'Lo despachado en noviembre' es despacho."
+        )
+    )
+    desde: str | None = Field(
+        default=None, max_length=10, description="Desde esta fecha (incluida), AAAA-MM-DD."
+    )
+    hasta: str | None = Field(
+        default=None, max_length=10, description="Hasta esta fecha (incluida), AAAA-MM-DD."
+    )
+    titulo: str | None = Field(
+        default=None, max_length=120, description="Título del reporte, solo si lo pidió."
+    )
+
+
 # --- Contrato de confirmación humana ---
 
 
@@ -388,6 +466,18 @@ HERRAMIENTAS: dict[str, DefinicionHerramienta] = {
         descripcion="Lista las solicitudes de despacho del actor, opcionalmente filtradas por estado.",
         argumentos=ListarDespachosArgs,
         autorizacion=Requiere(Perm.SHIPMENTS_READ),
+        clase=ClaseHerramienta.LECTURA,
+    ),
+    "preparar_reporte": DefinicionHerramienta(
+        nombre="preparar_reporte",
+        descripcion=(
+            "Prepara un reporte de cargas en Excel o PDF: qué cargas, de qué empresas, qué "
+            "columnas y en qué formato. No genera el archivo: la persona lo revisa y lo "
+            "descarga con un botón, o lo ajusta en la pantalla de reportes. Devuelve cuántas "
+            "cargas incluye y advertencias si algo no se encontró."
+        ),
+        argumentos=PrepararReporteArgs,
+        autorizacion=RequiereTodos((Perm.SHIPMENTS_READ, Perm.REPORTS_EXPORT)),
         clase=ClaseHerramienta.LECTURA,
     ),
     "como_hago": DefinicionHerramienta(

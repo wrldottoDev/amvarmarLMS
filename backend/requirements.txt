@@ -46,6 +46,8 @@ jinja2>=3.1,<4.0                  # plantillas de correo
 # --- Validación de archivos subidos ---
 python-magic>=0.4.27,<1.0         # MIME real, no confiar en el header del cliente
 pillow>=12.3.0,<13.0              # validación/normalización de imágenes
+openpyxl>=3.1.5,<4.0              # reportes en Excel (.xlsx)
+reportlab>=4.4,<6.0               # reportes en PDF
 
 # --- Cliente HTTP ---
 httpx>=0.28,<1.0

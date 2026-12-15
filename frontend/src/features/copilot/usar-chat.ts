@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReportePreparado } from "@/features/reportes/reportes";
 import { api, exigirDatos, fetchAutenticado } from "@/lib/api/client";
 
 // `openapi-fetch` no transmite un cuerpo en streaming (ADR-0012); este hook
@@ -97,6 +98,12 @@ export interface PropuestaEnConversacion {
   propuesta: PropuestaAccion;
 }
 
+/** Un reporte que AMVI preparó, anclado al mensaje que lo pidió. */
+export interface ReporteEnConversacion {
+  posicion: number;
+  reporte: ReportePreparado;
+}
+
 export function leerCampoSSE(
   bloque: string,
 ): { evento: string; datos: Record<string, unknown> } | null {
@@ -120,6 +127,7 @@ export function useChatAsistente() {
   const [enviando, setEnviando] = useState(false);
   const [herramientasActivas, setHerramientasActivas] = useState<EstadoHerramienta[]>([]);
   const [propuestas, setPropuestas] = useState<PropuestaEnConversacion[]>([]);
+  const [reportes, setReportes] = useState<ReporteEnConversacion[]>([]);
   const [error, setError] = useState<ErrorAsistente | null>(null);
   const controladorRef = useRef<AbortController | null>(null);
   // En qué pantalla está la persona: AMVI orienta desde ahí en vez de
@@ -197,6 +205,9 @@ export function useChatAsistente() {
             } else if (campo.evento === "propuesta") {
               const propuesta = campo.datos as unknown as PropuestaAccion;
               setPropuestas((previas) => [...previas, { posicion: posicionAncla, propuesta }]);
+            } else if (campo.evento === "reporte") {
+              const reporte = campo.datos as unknown as ReportePreparado;
+              setReportes((previos) => [...previos, { posicion: posicionAncla, reporte }]);
             } else if (campo.evento === "guardado") {
               idGuardado = campo.datos.mensaje_id as string;
             } else if (campo.evento === "error") {
@@ -233,6 +244,7 @@ export function useChatAsistente() {
     setMensajes([]);
     setHerramientasActivas([]);
     setPropuestas([]);
+    setReportes([]);
     setError(null);
     setEnviando(false);
     conversacionIdRef.current = crypto.randomUUID();
@@ -255,6 +267,7 @@ export function useChatAsistente() {
       })),
     );
     setPropuestas([]);
+    setReportes([]);
     setError(null);
     setEnviando(false);
     conversacionIdRef.current = conversacion.client_key;
@@ -285,6 +298,7 @@ export function useChatAsistente() {
     enviando,
     herramientasActivas,
     propuestas,
+    reportes,
     error,
     enviar,
     cancelar,

@@ -71,10 +71,14 @@ class ProveedorFalsoDeterministico:
         if resultado_previo is not None:
             return _respuesta_de_texto(_texto_desde_resultado(resultado_previo))
 
-        coincidencia = _PATRON_CARGA.search(_ultimo_mensaje_de_usuario(entrada))
-        ofrece_buscar_cargas = any(h.get("name") == "buscar_cargas" for h in herramientas)
-        if coincidencia and ofrece_buscar_cargas:
-            return _llamada_a_buscar_cargas(coincidencia.group(0))
+        mensaje = _ultimo_mensaje_de_usuario(entrada)
+        ofrecidas = {h.get("name") for h in herramientas}
+        if "reporte" in mensaje.lower() and "preparar_reporte" in ofrecidas:
+            return _llamada("preparar_reporte", _argumentos_de_reporte(mensaje))
+
+        coincidencia = _PATRON_CARGA.search(mensaje)
+        if coincidencia and "buscar_cargas" in ofrecidas:
+            return _llamada("buscar_cargas", {"q": coincidencia.group(0)})
 
         return _respuesta_de_texto(_TEXTO_SIN_CODIGO)
 
@@ -93,22 +97,48 @@ class ProveedorFalsoDeterministico:
         )
 
 
-def _llamada_a_buscar_cargas(codigo: str) -> RespuestaProveedor:
+def _argumentos_de_reporte(mensaje: str) -> dict[str, Any]:
+    """Palabras clave fijas, no comprensión: lo justo para que un test pueda
+    predecir qué reporte sale de cada frase."""
+    texto = mensaje.lower()
+    if "no completad" in texto or "pendiente" in texto:
+        alcance = "no_completadas"
+    elif "completad" in texto or "despachad" in texto:
+        alcance = "despachos_completados"
+    elif "tránsito" in texto or "transito" in texto:
+        alcance = "transito_en_camino"
+    elif "inventario" in texto:
+        alcance = "inventario_miami"
+    else:
+        alcance = "todas"
+    return {
+        "alcance": alcance,
+        "formato": "pdf" if "pdf" in texto else "xlsx",
+        "empresas": [],
+        "referencias": [],
+        "columnas": [],
+        "agrupar_por_empresa": "por empresa" in texto,
+        "fecha_por": "despacho" if "despachad" in texto else "creacion",
+        "desde": None,
+        "hasta": None,
+        "titulo": None,
+    }
+
+
+def _llamada(nombre: str, argumentos: dict[str, Any]) -> RespuestaProveedor:
     call_id = _id_falso("call")
-    argumentos_json = json.dumps({"q": codigo})
+    argumentos_json = json.dumps(argumentos)
     item_salida = {
         "type": "function_call",
         "call_id": call_id,
-        "name": "buscar_cargas",
+        "name": nombre,
         "arguments": argumentos_json,
     }
     return RespuestaProveedor(
         id=_id_falso("resp"),
         texto=None,
         llamadas_herramientas=(
-            LlamadaHerramienta(
-                call_id=call_id, nombre="buscar_cargas", argumentos_json=argumentos_json
-            ),
+            LlamadaHerramienta(call_id=call_id, nombre=nombre, argumentos_json=argumentos_json),
         ),
         items_salida=(item_salida,),
         tokens_entrada=0,
@@ -119,6 +149,13 @@ def _llamada_a_buscar_cargas(codigo: str) -> RespuestaProveedor:
 def _texto_desde_resultado(resultado: dict[str, Any]) -> str:
     if "error" in resultado:
         return f"No pude consultar eso: {resultado['error']}"
+
+    if "reporte" in resultado:
+        resumen = resultado["resumen"]
+        return (
+            f"Preparé «{resumen['titulo']}» en {resumen['formato']}: "
+            f"{resumen['total']} cargas. Podés descargarlo o ajustarlo."
+        )
 
     resultados = resultado.get("resultados") or []
     if not resultados:

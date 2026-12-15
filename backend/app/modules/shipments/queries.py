@@ -77,7 +77,16 @@ class FiltrosListado:
     tipo_origen: Literal["MIAMI", "TRANSIT"] | None = None
     modos_transporte: list[str] | None = None
     pais_origen: str | None = None
+    # Reportes: varias empresas a la vez, cargas elegidas una por una y rango
+    # de fechas (`fecha_antes_de` es exclusivo) sobre la creación o el despacho.
+    empresas: list[UUID] | None = None
+    ids: list[UUID] | None = None
+    fecha_por: Literal["created_at", "dispatched_at"] = "created_at"
+    fecha_desde: datetime | None = None
+    fecha_antes_de: datetime | None = None
 
+
+_COLUMNAS_FECHA = {"created_at": "s.created_at", "dispatched_at": "s.dispatched_at"}
 
 # Columnas del listado. Explícitas y no `SELECT *`: agregar una columna a
 # `shipments` no debe filtrarla sin querer a la respuesta.
@@ -174,22 +183,28 @@ _COLUMNAS_LISTADO = """
 """
 
 
-async def listar_shipments(
-    session: AsyncSession,
-    *,
-    permisos: PermisosEfectivos,
-    filtros: FiltrosListado,
-    limite: int,
-    cursor: Cursor | None = None,
-) -> Pagina[Any]:
-    alcance = alcance_de_lectura(permisos)
-    if alcance.no_ve_nada:
-        return Pagina(items=[], next_cursor=None, has_more=False)
+# Las mismas uniones para listar y para contar: un filtro por país de origen
+# necesita `origen` aunque solo se cuente.
+_DESDE_LISTADO = """
+    FROM shipments s
+    JOIN companies c ON c.id = s.company_id
+    JOIN locations origen ON origen.id = s.origin_location_id
+    JOIN locations destino ON destino.id = s.destination_location_id
+"""
 
+
+def _condiciones(
+    filtros: FiltrosListado, alcance: AlcanceDeLectura
+) -> tuple[list[str], dict[str, Any]]:
+    """El WHERE del listado, con el alcance del actor siempre incluido.
+
+    Lo usan el listado y el conteo de los reportes: contar con otro WHERE
+    sería una segunda definición de "qué cargas ve esta persona".
+    """
     condiciones = ["s.deleted_at IS NULL"]
     if not filtros.incluir_ocultas:
         condiciones.append("s.hidden_at IS NULL")
-    parametros: dict[str, Any] = {"limite": limite + 1}
+    parametros: dict[str, Any] = {}
 
     if filtros.solo_archivadas:
         condiciones.append("s.archived_at IS NOT NULL")
@@ -207,6 +222,25 @@ async def listar_shipments(
         # así un cliente que pida otra empresa no obtiene nada en vez de todo.
         condiciones.append("s.company_id = :company_id")
         parametros["company_id"] = filtros.company_id
+
+    if filtros.empresas:
+        condiciones.append("s.company_id = ANY(:empresas_pedidas)")
+        parametros["empresas_pedidas"] = filtros.empresas
+
+    if filtros.ids is not None:
+        condiciones.append("s.id = ANY(:ids)")
+        parametros["ids"] = filtros.ids
+
+    # `fecha_por` es un Literal cerrado: el nombre de columna nunca viene del
+    # cliente como texto libre.
+    columna_fecha = _COLUMNAS_FECHA[filtros.fecha_por]
+    if filtros.fecha_desde is not None:
+        condiciones.append(f"{columna_fecha} >= :fecha_desde")
+        parametros["fecha_desde"] = filtros.fecha_desde
+
+    if filtros.fecha_antes_de is not None:
+        condiciones.append(f"{columna_fecha} < :fecha_antes_de")
+        parametros["fecha_antes_de"] = filtros.fecha_antes_de
 
     if filtros.estados:
         condiciones.append("s.current_status_code = ANY(:estados)")
@@ -283,6 +317,24 @@ async def listar_shipments(
         )""")  # noqa: S608 -- el fragmento variable es una cláusula constante  # nosec B608
         parametros["reference"] = f"%{filtros.reference}%"
 
+    return condiciones, parametros
+
+
+async def listar_shipments(
+    session: AsyncSession,
+    *,
+    permisos: PermisosEfectivos,
+    filtros: FiltrosListado,
+    limite: int,
+    cursor: Cursor | None = None,
+) -> Pagina[Any]:
+    alcance = alcance_de_lectura(permisos)
+    if alcance.no_ve_nada:
+        return Pagina(items=[], next_cursor=None, has_more=False)
+
+    condiciones, parametros = _condiciones(filtros, alcance)
+    parametros["limite"] = limite + 1
+
     if cursor is not None:
         # Keyset: la comparación de tuplas es lo que hace la paginación estable
         # aunque se inserten filas mientras se recorre.
@@ -292,14 +344,11 @@ async def listar_shipments(
 
     consulta = f"""
         SELECT {_COLUMNAS_LISTADO}
-        FROM shipments s
-        JOIN companies c ON c.id = s.company_id
-        JOIN locations origen ON origen.id = s.origin_location_id
-        JOIN locations destino ON destino.id = s.destination_location_id
+        {_DESDE_LISTADO}
         WHERE {" AND ".join(condiciones)}
         ORDER BY s.created_at DESC, s.id DESC
         LIMIT :limite
-    """  # noqa: S608  # nosec B608
+    """  # nosec B608
 
     filas = list((await session.execute(text(consulta), parametros)).all())
 
@@ -308,6 +357,27 @@ async def listar_shipments(
         limite=limite,
         cursor_de=lambda fila: Cursor(created_at=fila.created_at, id=fila.id),
     )
+
+
+async def contar_por_empresa(
+    session: AsyncSession, *, permisos: PermisosEfectivos, filtros: FiltrosListado
+) -> list[tuple[str, int]]:
+    """Cuántas cargas del listado hay por empresa, sin traerlas."""
+    alcance = alcance_de_lectura(permisos)
+    if alcance.no_ve_nada:
+        return []
+    condiciones, parametros = _condiciones(filtros, alcance)
+    filas = await session.execute(
+        text(f"""
+            SELECT c.legal_name AS empresa, count(*) AS cargas
+            {_DESDE_LISTADO}
+            WHERE {" AND ".join(condiciones)}
+            GROUP BY c.legal_name
+            ORDER BY lower(c.legal_name)
+        """),  # nosec B608
+        parametros,
+    )
+    return [(f.empresa, f.cargas) for f in filas]
 
 
 async def obtener_shipment(
