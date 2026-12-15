@@ -16,6 +16,7 @@ from app.modules.copilot.router import router as copilot_router
 from app.modules.dispatches.router import router as dispatches_router
 from app.modules.documents.router import router as documents_router
 from app.modules.notifications.router import router as notifications_router
+from app.modules.reportes.router import router as reportes_router
 from app.modules.shipments.dashboard_router import router as dashboard_router
 from app.modules.shipments.router import router as shipments_router
 
@@ -46,3 +47,4 @@ app.include_router(notifications_router)
 app.include_router(admin_router)
 app.include_router(copilot_router)
 app.include_router(aranceles_router)
+app.include_router(reportes_router)

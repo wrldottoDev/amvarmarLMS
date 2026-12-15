@@ -18,6 +18,7 @@ import {
 } from "@/features/copilot/usar-chat";
 import { useCapacidadesAsistente } from "@/features/copilot/consultas";
 import { clases } from "@/lib/utilidades";
+import { TarjetaReporte } from "@/components/reportes/tarjeta-reporte";
 import { PropuestaCard } from "./propuesta-card";
 
 const ETIQUETAS_HERRAMIENTA: Record<string, string> = {
@@ -29,6 +30,7 @@ const ETIQUETAS_HERRAMIENTA: Record<string, string> = {
   consultar_despacho: "Consultando el despacho…",
   listar_despachos: "Buscando despachos…",
   como_hago: "Buscando la guía…",
+  preparar_reporte: "Preparando el reporte…",
 };
 
 function etiquetaHerramienta(nombre: string) {
@@ -71,6 +73,7 @@ function PanelChat({
     enviando,
     herramientasActivas,
     propuestas,
+    reportes,
     error,
     enviar,
     reiniciar,
@@ -98,7 +101,7 @@ function PanelChat({
 
   useEffect(() => {
     listaRef.current?.scrollTo({ top: listaRef.current.scrollHeight });
-  }, [mensajes, herramientasActivas, propuestas]);
+  }, [mensajes, herramientasActivas, propuestas, reportes]);
 
   useEffect(() => {
     campoRef.current?.focus();
@@ -314,6 +317,11 @@ function PanelChat({
               .filter((item) => item.posicion === indice)
               .map((item) => (
                 <PropuestaCard key={item.propuesta.id} propuesta={item.propuesta} />
+              ))}
+            {reportes
+              .filter((item) => item.posicion === indice)
+              .map((item, orden) => (
+                <TarjetaReporte key={`${indice}-${orden}`} preparado={item.reporte} />
               ))}
           </div>
         ))}

@@ -1741,6 +1741,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reportes/opciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Opciones
+         * @description Qué se puede pedir. Las columnas son las del listado que esta persona ve.
+         */
+        get: operations["opciones_api_v1_reportes_opciones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reportes/vista-previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vista Previa
+         * @description Cuántas cargas saldrían, antes de armar el archivo.
+         */
+        post: operations["vista_previa_api_v1_reportes_vista_previa_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reportes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generar */
+        post: operations["generar_api_v1_reportes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1904,6 +1961,11 @@ export interface components {
             /** Contenido Base64 */
             contenido_base64: string;
         };
+        /**
+         * Alcance
+         * @enum {string}
+         */
+        Alcance: "inventario_miami" | "en_despacho" | "despachos_completados" | "miami_todas" | "transito_en_camino" | "transito_completado" | "no_completadas" | "todas" | "seleccion";
         /** AprendizajeResponse */
         AprendizajeResponse: {
             /** Mal Calificadas */
@@ -2519,6 +2581,13 @@ export interface components {
              */
             created_at: string;
         };
+        /** EmpresaConteo */
+        EmpresaConteo: {
+            /** Empresa */
+            empresa: string;
+            /** Cargas */
+            cargas: number;
+        };
         /** EmpresaResponse */
         EmpresaResponse: {
             /**
@@ -2530,6 +2599,35 @@ export interface components {
             legal_name: string;
             /** Trade Name */
             trade_name: string | null;
+        };
+        /**
+         * EspecificacionReporte
+         * @description Lo que la persona eligió en la pantalla de reportes, o lo que AMVI armó.
+         */
+        EspecificacionReporte: {
+            /** @default xlsx */
+            formato: components["schemas"]["Formato"];
+            /** @default todas */
+            alcance: components["schemas"]["Alcance"];
+            /** Empresa Ids */
+            empresa_ids?: string[];
+            /** Shipment Ids */
+            shipment_ids?: string[];
+            /** Columnas */
+            columnas?: string[] | null;
+            /**
+             * Agrupar Por Empresa
+             * @default false
+             */
+            agrupar_por_empresa: boolean;
+            /** @default creacion */
+            fecha_por: components["schemas"]["FechaPor"];
+            /** Desde */
+            desde?: string | null;
+            /** Hasta */
+            hasta?: string | null;
+            /** Titulo */
+            titulo?: string | null;
         };
         /** EstimarRequest */
         EstimarRequest: {
@@ -2686,6 +2784,16 @@ export interface components {
          * @enum {string}
          */
         ExportKind: "ALL_DOCUMENTS" | "BLS";
+        /**
+         * FechaPor
+         * @enum {string}
+         */
+        FechaPor: "creacion" | "despacho";
+        /**
+         * Formato
+         * @enum {string}
+         */
+        Formato: "xlsx" | "pdf";
         /** GuardarColumnasRequest */
         GuardarColumnasRequest: {
             /** Visibles */
@@ -2857,6 +2965,35 @@ export interface components {
         OcultarRequest: {
             /** Motivo */
             motivo: string;
+        };
+        /** OpcionAlcance */
+        OpcionAlcance: {
+            /** Clave */
+            clave: string;
+            /** Etiqueta */
+            etiqueta: string;
+            /** Descripcion */
+            descripcion: string;
+        };
+        /** OpcionColumna */
+        OpcionColumna: {
+            /** Clave */
+            clave: string;
+            /** Etiqueta */
+            etiqueta: string;
+            /** Fija */
+            fija: boolean;
+        };
+        /** OpcionesReporteResponse */
+        OpcionesReporteResponse: {
+            /** Alcances */
+            alcances: components["schemas"]["OpcionAlcance"][];
+            /** Columnas */
+            columnas: components["schemas"]["OpcionColumna"][];
+            /** Puede Elegir Empresas */
+            puede_elegir_empresas: boolean;
+            /** Limite Filas */
+            limite_filas: number;
         };
         /** PaginaEmpresas */
         PaginaEmpresas: {
@@ -3622,6 +3759,15 @@ export interface components {
             document_id: string;
             /** Note */
             note?: string | null;
+        };
+        /** VistaPreviaResponse */
+        VistaPreviaResponse: {
+            /** Total */
+            total: number;
+            /** Truncado */
+            truncado: boolean;
+            /** Por Empresa */
+            por_empresa: components["schemas"]["EmpresaConteo"][];
         };
     };
     responses: never;
@@ -6726,6 +6872,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EstimarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    opciones_api_v1_reportes_opciones_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpcionesReporteResponse"];
+                };
+            };
+        };
+    };
+    vista_previa_api_v1_reportes_vista_previa_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EspecificacionReporte"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistaPreviaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generar_api_v1_reportes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EspecificacionReporte"];
+            };
+        };
+        responses: {
+            /** @description El archivo del reporte. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

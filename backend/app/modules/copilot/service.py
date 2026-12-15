@@ -29,6 +29,7 @@ from app.core.config import get_settings
 from app.modules.audit.models import Outcome
 from app.modules.audit.service import registrar
 from app.modules.copilot.esquemas_openai import esquemas_openai
+from app.modules.copilot.executor_reportes import preparar_reporte
 from app.modules.copilot.executors import REGISTRO_EJECUTORES as _EJECUTORES_LECTURA
 from app.modules.copilot.executors import EjecutorHerramienta
 from app.modules.copilot.executors_escritura import (
@@ -50,6 +51,7 @@ from app.modules.rbac.service import PermisosEfectivos
 REGISTRO_EJECUTORES: dict[str, EjecutorHerramienta] = {
     **_EJECUTORES_LECTURA,
     **_EJECUTORES_ESCRITURA,
+    "preparar_reporte": preparar_reporte,
 }
 
 
@@ -351,6 +353,10 @@ async def procesar_turno(
                 and "error" not in resultado
             ):
                 yield EventoSSE("propuesta", resultado)
+            # Un reporte preparado tampoco es solo texto: el frontend dibuja la
+            # tarjeta con «Descargar» y «Ajustar» a partir de la especificación.
+            if llamada.nombre == "preparar_reporte" and "reporte" in resultado:
+                yield EventoSSE("reporte", resultado)
             yield EventoSSE("herramienta", {"nombre": llamada.nombre, "estado": "completada"})
 
     if agotado:

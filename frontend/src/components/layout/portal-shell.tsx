@@ -7,6 +7,7 @@ import {
   Boxes,
   Building2,
   Calculator,
+  FileBarChart,
   ChevronDown,
   Gauge,
   LogOut,
@@ -75,6 +76,7 @@ export function PortalShell({ children }: Readonly<{ children: React.ReactNode }
     { href: "/transito", etiqueta: "Reportes de tránsito", icono: Ship },
     { href: "/despachos", etiqueta: "Despachos", icono: Truck },
     { href: "/shipments/historial", etiqueta: "Historial", icono: Archive },
+    { href: "/reportes", etiqueta: "Reportes", icono: FileBarChart },
     { href: "/avisos", etiqueta: "Avisos", icono: Bell },
     ...(esCliente
       ? []

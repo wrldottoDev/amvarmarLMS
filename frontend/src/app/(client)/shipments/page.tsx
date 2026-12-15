@@ -12,12 +12,14 @@ import {
   parametrosDeFiltros,
   type FiltrosCarga,
 } from "@/components/shipments/filtros-cargas";
+import { BotonReporte } from "@/components/reportes/boton-reporte";
 import { ListadoCargas } from "@/components/shipments/listado-cargas";
 import { BarraEdicionColumnas, BotonEditarColumnas } from "@/components/shipments/selector-columnas";
 import { AvisoError } from "@/components/ui/aviso-error";
 import { Boton } from "@/components/ui/boton";
 import { CargandoPagina, EstadoVacio } from "@/components/ui/estados-pagina";
 import { useSesion } from "@/features/auth/contexto-sesion";
+import { alcanceDeVista } from "@/features/reportes/reportes";
 import { api, exigirDatos } from "@/lib/api/client";
 import type { CargaResumen, EstadoCarga } from "@/lib/api/tipos";
 import { alternarCarga, alternarCargasVisibles } from "@/features/shipments/seleccion-masiva";
@@ -234,6 +236,7 @@ function ContenidoCargas({
               Ver ocultas
             </label>
           )}
+          <BotonReporte pedido={{ alcance: alcanceDeVista(tipoOrigen, vista) }} />
           <BotonEditarColumnas
             editando={editandoColumnas}
             alternar={() => setEditandoColumnas((v) => !v)}
@@ -283,6 +286,9 @@ function ContenidoCargas({
             <Boton variante="secundario" onClick={() => setSeleccionadas(new Map())}>
               Quitar selección
             </Boton>
+            <BotonReporte
+              pedido={{ alcance: "seleccion", shipment_ids: [...seleccionadas.keys()] }}
+            />
             <Link
               href={`/despachos/nuevo?cargas=${[...seleccionadas.keys()].join(",")}`}
               className="flex h-10 items-center gap-2 rounded-md bg-[var(--mar)] px-4 text-sm font-semibold text-white hover:opacity-90"

@@ -419,3 +419,17 @@ tampoco pasa por el modelo: es más rápido, gratis y no inventa nada.
 
 **Estados marítimos.** `proponer_cambio_estado` también avanza el recorrido
 marítimo de un reporte de tránsito (booking, tránsito, transbordo, en destino).
+
+## Enmienda 2026-12-09 — AMVI prepara reportes
+
+Herramienta nueva de **lectura**: `preparar_reporte` (permiso `shipments.read`). Traduce lo que la persona
+pide ("inventario de Miami por empresa en Excel", "solo WR, peso y estado") a la misma especificación que
+usa la pantalla `/reportes` (`app/modules/reportes/especificacion.py`), cuenta cuántas cargas saldrían y
+la devuelve. **No genera el archivo**: el frontend muestra una tarjeta con «Descargar» (la misma llamada
+`POST /reportes` que hace la pantalla, con su límite de uso y su auditoría `report.generated`) y «Ajustar»
+(abre `/reportes` con el pedido cargado).
+
+El alcance no cambia: los nombres de empresa se resuelven solo para el personal interno, y las cargas salen
+de `listar_shipments` con los permisos del JWT, así que un cliente que nombre otra empresa recibe su propio
+reporte y una advertencia, nunca datos ajenos. Los alcances que el modelo puede elegir son un registro
+cerrado (`Literal`), verificado igual al de `Alcance` por un test.
